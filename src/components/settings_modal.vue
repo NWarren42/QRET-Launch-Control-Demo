@@ -3,6 +3,7 @@ import { ref, watch, nextTick, onMounted, onUnmounted } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import ToggleSwitch from 'primevue/toggleswitch';
 import RadioButton from 'primevue/radiobutton';
+import { DEMO_MODE } from '../sim/index.js';
 
 const props = defineProps({
   isOpen: Boolean,
@@ -113,6 +114,15 @@ function applyCameraRecordingDir() {
   const dir = cameraRecordingDir.value.trim();
   invoke("set_camera_recording_dir", { newDir: dir });
 }
+
+// ── Demo mode toggle ──────────────────────────────────────────────────────────
+
+const demoMode = ref(DEMO_MODE)
+
+function onDemoModeToggle(val) {
+  localStorage.setItem('qret-demo-mode', val ? 'true' : 'false')
+  window.location.reload()
+}
 </script>
 
 <template>
@@ -134,6 +144,13 @@ function applyCameraRecordingDir() {
             <i class="pi pi-sun" :style="{color: darkMode ? 'var(--text-secondary)' : '#f39c12'}"></i>
             <ToggleSwitch v-model="darkMode" class="theme-switch" />
             <i class="pi pi-moon" :style="{color: darkMode ? '#f39c12' : 'var(--text-secondary)'}"></i>
+          </div>
+        </div>
+        <div class="setting-group">
+          <span class="setting-group-label">Demo Mode</span>
+          <div class="view-toggle">
+            <ToggleSwitch :modelValue="demoMode" @update:modelValue="onDemoModeToggle" class="theme-switch" />
+            <span class="demo-mode-label">{{ demoMode ? 'Enabled — simulated data' : 'Disabled — real server' }}</span>
           </div>
         </div>
         <div class="setting-group">
@@ -279,11 +296,16 @@ function applyCameraRecordingDir() {
   cursor: not-allowed;
 }
 
-/* Dark mode toggle styles */
+/* Dark / demo mode toggle styles */
 .view-toggle {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.demo-mode-label {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
 }
 
 .theme-switch {

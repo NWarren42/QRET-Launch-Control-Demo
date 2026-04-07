@@ -1,23 +1,26 @@
 /**
  * Demo mode entry point.
  *
- * Set DEMO_MODE = false to restore all real server connections with no other changes.
+ * DEMO_MODE is persisted in localStorage ('qret-demo-mode').
+ * Default is true (demo on). The settings modal exposes a toggle that
+ * saves the preference and reloads the page.
  *
- * When DEMO_MODE is true this module:
- *   1. Patches window.fetch  → mockFetch
- *   2. Patches window.WebSocket → MockWebSocket
- *
- * All existing fetch() and new WebSocket() calls in the app automatically
- * use the mocks without any other code changes.
+ * When DEMO_MODE is true this module patches window.fetch and window.WebSocket
+ * so all existing network calls in the app automatically use the sim without
+ * any other code changes.
  */
 
-export const DEMO_MODE = true
+export const DEMO_MODE = localStorage.getItem('qret-demo-mode') !== 'false'
 
 import { SIM_CONFIG, SENSORS } from './config.js'
 import * as physics from './physics.js'
 import * as stateMachine from './stateMachine.js'
 import * as plumbing from './plumbing.js'
 import { formatSensorLine, makeWsMsg } from './wireFormat.js'
+
+// ── Save originals before any patching ───────────────────────────────────────
+const _origFetch     = window.fetch.bind(window)
+const _origWebSocket = window.WebSocket
 
 // ── Singleton: one active WebSocket at a time ─────────────────────────────────
 
@@ -46,8 +49,8 @@ function buildConfigResponse() {
           'AV-N2-FILL':  { type: 'valve', defaultState: 'CLOSED' },
           'AV-DUMP':     { type: 'valve', defaultState: 'CLOSED' },
           'AV-PURGE':    { type: 'valve', defaultState: 'CLOSED' },
-          'IGN-PRIME':   { type: 'relay', defaultState: 'FALSE' },
-          'IGN-FIRE':    { type: 'relay', defaultState: 'FALSE' },
+          'IGN-PRIME':   { type: 'relay', defaultState: 'OPEN' },
+          'IGN-FIRE':    { type: 'relay', defaultState: 'OPEN' },
         },
         sensorInfo: {
           pressureTransducers: {
@@ -73,23 +76,18 @@ function buildConfigResponse() {
 
 // ── Valve status snapshot (for /status endpoint) ──────────────────────────────
 
+const _CONTROL_KEYS = {
+  AVRUN: 'AV-RUN', AVVENT: 'AV-VENT', AVN2OFILL: 'AV-N2O-FILL',
+  AVN2FILL: 'AV-N2-FILL', AVDUMP: 'AV-DUMP', AVPURGE: 'AV-PURGE',
+  IGNPRIME: 'IGN-PRIME', IGNFIRE: 'IGN-FIRE',
+}
+
 function emitValveStatusSnapshot() {
-  const { CONTROL_KEYS } = _getControlKeys()
-  for (const [key, svgName] of Object.entries(CONTROL_KEYS)) {
+  for (const [key, svgName] of Object.entries(_CONTROL_KEYS)) {
     const open = plumbing.isOpen(key)
     const msg  = `${SIM_CONFIG.deviceName} STATUS ${svgName} ${open ? 'OPEN' : 'CLOSED'}`
     _sim.activeWs?._deliver('log', msg)
   }
-}
-
-function _getControlKeys() {
-  // inline to avoid circular: config.js is already imported
-  const { CONTROL_KEYS } = { CONTROL_KEYS: {
-    AVRUN: 'AV-RUN', AVVENT: 'AV-VENT', AVN2OFILL: 'AV-N2O-FILL',
-    AVN2FILL: 'AV-N2-FILL', AVDUMP: 'AV-DUMP', AVPURGE: 'AV-PURGE',
-    IGNPRIME: 'IGN-PRIME', IGNFIRE: 'IGN-FIRE',
-  }}
-  return { CONTROL_KEYS }
 }
 
 // ── Command handler ───────────────────────────────────────────────────────────
@@ -101,11 +99,9 @@ async function handleCommand(body) {
   }
   if (command === 'CONTROL') {
     const [controlKey, stateStr] = args
-    // Pass current fill mass for IGN-PRIME interlock check
     const readings = physics.getReadings()
     const result = stateMachine.processCommand(controlKey, stateStr, readings.LCFill)
     if (!result.ok) {
-      // Return 200 (so GUI doesn't throw) but with error status
       return { status: 'error', message: result.message }
     }
     return { status: 'sent', message: result.message }
@@ -114,16 +110,28 @@ async function handleCommand(body) {
 }
 
 // ── mockFetch ─────────────────────────────────────────────────────────────────
+// Only intercepts known API paths. Everything else (SVG files, fonts, etc.)
+// is passed through to the real fetch so static assets load normally.
+
+const _API_PATHS = ['/health', '/auth', '/config', '/status', '/v1/']
+
+function _isApiPath(path) {
+  return _API_PATHS.some(p => path === p || path.endsWith(p) || path.includes(p))
+}
 
 export async function mockFetch(input, init) {
-  const url     = typeof input === 'string' ? input : input.url
-  const method  = (init?.method ?? 'GET').toUpperCase()
+  const url    = typeof input === 'string' ? input : input.url
+  const method = (init?.method ?? 'GET').toUpperCase()
 
-  // Extract path from URL (strip scheme + host)
   let path = url
-  try { path = new URL(url).pathname } catch { /* already a path */ }
+  try { path = new URL(url).pathname } catch { /* relative URL, use as-is */ }
 
-  await _tick()  // minimal async yield so callers can await naturally
+  // Pass non-API requests (SVG, fonts, static assets) to the real fetch
+  if (!_isApiPath(path)) {
+    return _origFetch(input, init)
+  }
+
+  await _tick()
 
   if (path === '/health' || path.endsWith('/health')) {
     return _jsonOk({ message: 'The server is alive!' })
@@ -135,7 +143,6 @@ export async function mockFetch(input, init) {
     return _jsonOk(buildConfigResponse())
   }
   if (path === '/status' || path.endsWith('/status')) {
-    // Emit valve status snapshots asynchronously so the caller's await resolves first
     setTimeout(emitValveStatusSnapshot, 50)
     return _jsonOk({ message: 'ok' })
   }
@@ -155,12 +162,11 @@ export async function mockFetch(input, init) {
     return _jsonOk([])
   }
 
-  return _jsonOk({})
+  return _origFetch(input, init)
 }
 
 function _jsonOk(data) {
-  const body = JSON.stringify(data)
-  return new Response(body, {
+  return new Response(JSON.stringify(data), {
     status: 200,
     headers: { 'Content-Type': 'application/json' },
   })
@@ -177,30 +183,24 @@ export class MockWebSocket {
     this.url        = url
     this.readyState = 0  // CONNECTING
 
-    // Register as the active WS and start the sim
-    if (_sim.activeWs) {
-      _sim.activeWs._stop()
-    }
+    if (_sim.activeWs) _sim.activeWs._stop()
     _sim.activeWs = this
 
-    // Reset sim to initial state on each new connection
     physics.resetPhysics()
     stateMachine.reset()
     plumbing.resetValves()
 
-    // Fire ARMED_SAFE_RAIL on connect so the GUI has something to interact with
     setTimeout(() => {
       if (this !== _sim.activeWs) return
       this.readyState = 1  // OPEN
       this.onopen?.({ type: 'open' })
 
-      // Emit a connected syslog so App.vue triggers config + status refresh
+      // Trigger App.vue's config + status refresh
       this._deliver('syslog', `${SIM_CONFIG.deviceName} CONNECTED`)
 
-      // Start physics loop
       physics.startLoop((readings, tElapsed) => {
         if (this !== _sim.activeWs) return
-        for (const [sensorName] of Object.entries(SENSORS)) {
+        for (const sensorName of Object.keys(SENSORS)) {
           const value = readings[sensorName]
           if (value === undefined) continue
           const line = formatSensorLine(SIM_CONFIG.deviceName, tElapsed, sensorName, value)
@@ -210,7 +210,6 @@ export class MockWebSocket {
     }, 0)
   }
 
-  /** Internal: push a message to the GUI's onmessage handler. */
   _deliver(channel, data) {
     if (typeof this.onmessage === 'function') {
       this.onmessage({ data: makeWsMsg(channel, data) })
@@ -221,7 +220,6 @@ export class MockWebSocket {
     physics.stopLoop()
   }
 
-  // WebSocket API surface
   send(_data) {}
 
   close() {
@@ -231,14 +229,23 @@ export class MockWebSocket {
     this.onclose?.({ type: 'close', code: 1000, reason: '' })
   }
 
-  // Properties the GUI may set
   onopen    = null
   onmessage = null
   onerror   = null
   onclose   = null
 }
 
-// ── Global patch (applied at module import time) ──────────────────────────────
+// ── Full sim reset (called from sim_panel) ────────────────────────────────────
+
+export function resetSimulator() {
+  stateMachine.abortSimulator()
+  physics.resetPhysics()
+  plumbing.resetValves()
+  // Re-emit valve status snapshot after reset
+  setTimeout(emitValveStatusSnapshot, 50)
+}
+
+// ── Global patch ──────────────────────────────────────────────────────────────
 
 if (DEMO_MODE) {
   window.fetch     = mockFetch

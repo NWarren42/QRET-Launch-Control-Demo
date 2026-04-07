@@ -10,6 +10,8 @@ import ControlPanel from "../windows/control_panel.vue";
 import DebugPanel from "../windows/debug_panel.vue";
 import FlightPanel from "../windows/flight_panel.vue";
 import DeviceSummaryPanel from "../windows/device_summary.vue";
+import SimPanel from "../windows/sim_panel.vue";
+import { DEMO_MODE } from "../sim/index.js";
 
 const emit = defineEmits(["navigate", "open-settings", "resize"]);
 
@@ -140,10 +142,11 @@ function formatElapsed(ms) {
       <div id="nav-upper">
         <Button @click="emit('navigate', ControlPanel)" label="Control" />
         <Button @click="emit('navigate', GraphPanel)"   label="Data" />
-        <Button @click="emit('navigate', CameraPanel)"  label="Camera View" />
+        <Button v-if="!DEMO_MODE" @click="emit('navigate', CameraPanel)"  label="Camera View" />
         <Button @click="emit('navigate', DeviceSummaryPanel)" label="Devices" />
         <Button @click="emit('navigate', DebugPanel)"   label="Debug" />
         <Button @click="emit('navigate', FlightPanel)"  label="Flight" />
+        <Button v-if="DEMO_MODE" @click="emit('navigate', SimPanel)" label="Simulation" />
       </div>
 
       <div id="nav-lower">

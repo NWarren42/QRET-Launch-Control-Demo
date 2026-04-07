@@ -4,7 +4,7 @@
  */
 
 import { SIM_CONFIG } from './config.js'
-import { setValve, isOpen } from './plumbing.js'
+import { setValve, isOpen, resetValves } from './plumbing.js'
 import { formatStatusMessage, makeWsMsg } from './wireFormat.js'
 import { CONTROL_KEYS } from './config.js'
 
@@ -236,4 +236,18 @@ function _hhmmss() {
 export function reset() {
   _cancelIgnitorCheck()
   _state = STATE.SAFE_IDLE
+}
+
+/** Force transition to ARMED_SAFE_RAIL, bypassing interlocks (sim panel use). */
+export function armSimulator() {
+  _cancelIgnitorCheck()
+  transitionTo(STATE.ARMED_SAFE_RAIL)
+}
+
+/** Force all-stop back to SAFE_IDLE, clearing valves (sim panel / abort use). */
+export function abortSimulator() {
+  _cancelIgnitorCheck()
+  resetValves()
+  _state = STATE.SAFE_IDLE
+  emit('syslog', 'Simulator abort — reset to SAFE_IDLE')
 }
