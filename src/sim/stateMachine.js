@@ -193,6 +193,8 @@ export function onBurnComplete() {
 export function onShutdownComplete() {
   if (_state !== STATE.SHUTDOWN) return
   transitionTo(STATE.SAFE_IDLE)
+  // Auto-rearm for demo so the system is ready for another run
+  setTimeout(() => armSimulator(), 200)
 }
 
 // ── Ignitor check sequence ────────────────────────────────────────────────────

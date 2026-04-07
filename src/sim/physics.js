@@ -195,7 +195,7 @@ function tick() {
 export function getReadings() {
   return {
     PTN2Supply:           noisy(SIM_CONFIG.pt_n2_supply_nominal_psi),
-    PTN2OSupply:          noisy(_s.run_tank_pressure_psi),  // upstream assumed ~ tank
+    PTN2OSupply:          noisy(SIM_CONFIG.n2o_supply_pressure_psi),  // upstream supply bottle
     PTRun:                noisy(_s.run_tank_pressure_psi),
     PTPreinjector:        noisy(_s.pt_preinjector_psi),
     PTCombustionChamber:  noisy(_s.pt_chamber_psi),
