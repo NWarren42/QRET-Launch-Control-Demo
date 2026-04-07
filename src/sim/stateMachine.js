@@ -61,33 +61,33 @@ function transitionTo(next) {
  * @returns {{ ok: boolean, message: string }}
  */
 export function processCommand(controlKey, stateStr, currentFillMass = 0) {
-  const key  = String(controlKey).toUpperCase().replace(/[^A-Z0-9]/g, '')
-  const str  = String(stateStr).toUpperCase()
-  const open = str === 'OPEN' || str === 'TRUE' || str === 'CLOSE'
-    ? (str === 'OPEN' || str === 'CLOSE')  // CLOSE = relay energised = true for relays
-    : false
+  const key = String(controlKey).toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const str = String(stateStr).toUpperCase()
 
-  // Relay semantics: CLOSE = energised/true, OPEN = de-energised/false
-  const active = (str === 'CLOSE' || str === 'TRUE')
+  // Valve commands: GUI sends 'OPEN' to open, 'CLOSE' to close.
+  const valveOpen = (str === 'OPEN' || str === 'TRUE')
+
+  // Relay commands: GUI sends 'CLOSE' to energise, 'OPEN' to de-energise.
+  // (relay CLOSED = circuit closed = energised = active)
+  const relayActive = (str === 'CLOSE' || str === 'TRUE')
 
   switch (key) {
     case 'AVN2OFILL':
-      return _cmdFill(active)
+      return _cmdFill(valveOpen)
     case 'AVVENT':
-      return _cmdVent(active)
+      return _cmdVent(valveOpen)
     case 'AVRUN':
-      return _cmdRun(active)
+      return _cmdRun(valveOpen)
     case 'AVDUMP':
     case 'AVN2FILL':
     case 'AVPURGE':
-      // No interlock — allow freely, emit status
-      setValve(key, active)
-      _emitValveStatus(key, active)
-      return { ok: true, message: `${key} ${active ? 'OPEN' : 'CLOSED'}` }
+      setValve(key, valveOpen)
+      _emitValveStatus(key, valveOpen)
+      return { ok: true, message: `${key} ${valveOpen ? 'OPEN' : 'CLOSED'}` }
     case 'IGNPRIME':
-      return _cmdIgnPrime(active, currentFillMass)
+      return _cmdIgnPrime(relayActive, currentFillMass)
     case 'IGNFIRE':
-      return _cmdIgnFire(active)
+      return _cmdIgnFire(relayActive)
     default:
       return { ok: true, message: `${key} acknowledged` }
   }

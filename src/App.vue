@@ -34,7 +34,7 @@ provide('serverIp', server_ip);
 const serverConfig = ref(null);
 provide('serverConfig', serverConfig);
 
-const pidConfig = ref(localStorage.getItem('qret-pid-config') || 'rocket-launch');
+const pidConfig = ref(DEMO_MODE ? 'hot-fire' : (localStorage.getItem('qret-pid-config') || 'rocket-launch'));
 provide('pidConfig', pidConfig);
 
 // ── Persistent control panel state ───────────────────────────────────────────

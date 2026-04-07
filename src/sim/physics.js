@@ -29,10 +29,20 @@ const _s = {
 }
 
 // ── N2O saturation pressure curve ────────────────────────────────────────────
-// Rough polynomial fit for N2O, T in °C → psi
+// Rough polynomial fit for N2O vapour pressure, T in °C → psi.
 // p = 0.0003·T³ − 0.02·T² + 5.5·T + 725
 function n2oSatPressure(T) {
   return 0.0003 * T ** 3 - 0.02 * T ** 2 + 5.5 * T + 725
+}
+
+// Tank pressure model: empty tank is at atmospheric pressure.
+// As N2O fills the tank the vapour pressure builds linearly toward the full
+// saturation pressure (simple stand-in for the two-phase equilibration).
+function n2oTankPressure(mass_kg, temp_C) {
+  if (mass_kg <= 0) return 14.7  // empty → atmospheric
+  const sat = n2oSatPressure(temp_C)
+  const frac = Math.min(1, mass_kg / SIM_CONFIG.fill_target_mass_kg)
+  return 14.7 + (sat - 14.7) * frac
 }
 
 // ── Gaussian noise ────────────────────────────────────────────────────────────
@@ -44,8 +54,11 @@ function randn() {
   return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v)
 }
 
+// Noise = multiplicative component + small absolute component so zero-valued
+// sensors (LC-Thrust, PT-Chamber etc.) still show realistic jitter.
 function noisy(value) {
-  return value * (1 + SIM_CONFIG.noise_fraction * randn())
+  const n = SIM_CONFIG.noise_fraction
+  return value * (1 + n * randn()) + n * randn()
 }
 
 // ── Thrust curve ─────────────────────────────────────────────────────────────
@@ -111,8 +124,8 @@ function tick() {
     if (Math.abs(diff) > 0.01) _s.run_tank_temp_C -= diff * 0.01 * DT
   }
 
-  // Update run tank pressure from sat curve
-  _s.run_tank_pressure_psi = n2oSatPressure(_s.run_tank_temp_C)
+  // Update run tank pressure from tank pressure model
+  _s.run_tank_pressure_psi = n2oTankPressure(_s.run_tank_mass_kg, _s.run_tank_temp_C)
 
   // Fill target auto-close
   if (state === STATE.FILLING && _s.run_tank_mass_kg >= SIM_CONFIG.fill_target_mass_kg) {
@@ -134,8 +147,7 @@ function tick() {
     _s.run_tank_mass_kg = Math.max(0, _s.run_tank_mass_kg - mdot_burn * DT)
 
     // Run tank pressure drops as oxidizer is consumed
-    const fillFraction = Math.max(0, _s.run_tank_mass_kg / SIM_CONFIG.fill_target_mass_kg)
-    _s.run_tank_pressure_psi = n2oSatPressure(_s.run_tank_temp_C) * fillFraction
+    _s.run_tank_pressure_psi = n2oTankPressure(_s.run_tank_mass_kg, _s.run_tank_temp_C)
 
     if (dt_burn >= SIM_CONFIG.burn_duration_s) {
       onBurnComplete()
@@ -221,7 +233,7 @@ export function resetPhysics() {
   _s.n2o_supply_mass_kg    = SIM_CONFIG.n2o_supply_mass_kg
   _s.run_tank_mass_kg      = SIM_CONFIG.run_tank_initial_mass_kg
   _s.run_tank_temp_C       = SIM_CONFIG.run_tank_initial_temp_C
-  _s.run_tank_pressure_psi = n2oSatPressure(SIM_CONFIG.run_tank_initial_temp_C)
+  _s.run_tank_pressure_psi = n2oTankPressure(SIM_CONFIG.run_tank_initial_mass_kg, SIM_CONFIG.run_tank_initial_temp_C)
   _s.pt_preinjector_psi    = 0
   _s.pt_chamber_psi        = 0
   _s.tc_chamber_C          = 20

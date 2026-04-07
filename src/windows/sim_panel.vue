@@ -2,7 +2,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { SIM_CONFIG } from '../sim/config.js'
 import { getReadings } from '../sim/physics.js'
-import { getState, armSimulator, abortSimulator, STATE } from '../sim/stateMachine.js'
+import { getState, STATE } from '../sim/stateMachine.js'
 import { resetSimulator } from '../sim/index.js'
 
 // ── Live state polling (10 Hz) ───────────────────────────────────────────────
@@ -137,8 +137,6 @@ const CONFIG_SECTIONS = [
         {{ liveState }}
       </span>
       <div class="sim-controls">
-        <button class="sim-btn sim-btn--arm"   @click="armSimulator"   :disabled="liveState === 'ARMED_SAFE_RAIL'">Arm</button>
-        <button class="sim-btn sim-btn--abort" @click="abortSimulator">Abort</button>
         <button class="sim-btn sim-btn--reset" @click="resetSimulator">Reset Sim</button>
       </div>
     </div>
@@ -240,8 +238,6 @@ const CONFIG_SECTIONS = [
 .sim-btn:active { filter: brightness(0.9); }
 .sim-btn:disabled { opacity: 0.4; cursor: not-allowed; filter: none; }
 
-.sim-btn--arm   { background: #f39c12; color: #fff; }
-.sim-btn--abort { background: #e74c3c; color: #fff; }
 .sim-btn--reset { background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-color); }
 
 /* ── Body (two-column scrollable) ── */

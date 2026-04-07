@@ -197,6 +197,8 @@ export class MockWebSocket {
 
       // Trigger App.vue's config + status refresh
       this._deliver('syslog', `${SIM_CONFIG.deviceName} CONNECTED`)
+      // Auto-arm so the fill valve interlock is satisfied from the start
+      stateMachine.armSimulator()
 
       physics.startLoop((readings, tElapsed) => {
         if (this !== _sim.activeWs) return
@@ -241,7 +243,7 @@ export function resetSimulator() {
   stateMachine.abortSimulator()
   physics.resetPhysics()
   plumbing.resetValves()
-  // Re-emit valve status snapshot after reset
+  stateMachine.armSimulator()
   setTimeout(emitValveStatusSnapshot, 50)
 }
 

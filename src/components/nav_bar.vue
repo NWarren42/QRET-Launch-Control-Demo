@@ -133,7 +133,7 @@ function formatElapsed(ms) {
       <div id="gear-button" @click="emit('open-settings')" title="Settings">
         <i class="pi pi-cog" style="font-size: 24px"></i>
       </div>
-      <div id="screens-button" @click="addWindow" title="Add window">
+      <div v-if="!DEMO_MODE" id="screens-button" @click="addWindow" title="Add window">
         <i class="pi pi-plus-circle" style="font-size: 24px"></i>
       </div>
     </div>
@@ -145,7 +145,7 @@ function formatElapsed(ms) {
         <Button v-if="!DEMO_MODE" @click="emit('navigate', CameraPanel)"  label="Camera View" />
         <Button @click="emit('navigate', DeviceSummaryPanel)" label="Devices" />
         <Button @click="emit('navigate', DebugPanel)"   label="Debug" />
-        <Button @click="emit('navigate', FlightPanel)"  label="Flight" />
+        <Button v-if="!DEMO_MODE" @click="emit('navigate', FlightPanel)"  label="Flight" />
         <Button v-if="DEMO_MODE" @click="emit('navigate', SimPanel)" label="Simulation" />
       </div>
 

@@ -159,38 +159,45 @@ function onDemoModeToggle(val) {
             <RadioButton v-model="localPidConfig" value="hot-fire" inputId="cfg-hot-fire" />
             <label for="cfg-hot-fire">Hot Fire</label>
           </div>
-          <div class="option-row">
+          <div v-if="!DEMO_MODE" class="option-row">
             <RadioButton v-model="localPidConfig" value="rocket-launch" inputId="cfg-rocket-launch" />
             <label for="cfg-rocket-launch">Rocket Launch</label>
           </div>
         </div>
-        <div class="setting-group">
-          <span class="setting-group-label">Server IP Address</span>
+        <div class="setting-group" :class="{ 'demo-unavailable': DEMO_MODE }">
+          <div class="setting-group-header">
+            <span class="setting-group-label">Server IP Address</span>
+            <span v-if="DEMO_MODE" class="unavailable-tag">Unavailable in Demo Mode</span>
+          </div>
           <div class="option-row">
-            <RadioButton v-model="ipMode" value="localhost" />
+            <RadioButton v-model="ipMode" value="localhost" :disabled="DEMO_MODE" />
             <label>Localhost (127.0.0.1)</label>
           </div>
           <div class="option-row">
-            <RadioButton v-model="ipMode" value="custom" />
+            <RadioButton v-model="ipMode" value="custom" :disabled="DEMO_MODE" />
             <label>Custom: </label>
             <input
               type="text"
               v-model="customIp"
               placeholder="e.g. 192.168.1.100"
-              :disabled="ipMode !== 'custom'"
+              :disabled="ipMode !== 'custom' || DEMO_MODE"
               class="ip-text-input"
               @click="ipMode = 'custom'"
             />
           </div>
         </div>
 
-        <div class="setting-group">
-          <span class="setting-group-label">Camera Recording Directory</span>
+        <div class="setting-group" :class="{ 'demo-unavailable': DEMO_MODE }">
+          <div class="setting-group-header">
+            <span class="setting-group-label">Camera Recording Directory</span>
+            <span v-if="DEMO_MODE" class="unavailable-tag">Unavailable in Demo Mode</span>
+          </div>
           <input
             type="text"
             v-model="cameraRecordingDir"
             class="ip-text-input"
             placeholder="Defaults to your Videos folder"
+            :disabled="DEMO_MODE"
             @blur="applyCameraRecordingDir"
             @keyup.enter="applyCameraRecordingDir"
           />
@@ -306,6 +313,27 @@ function onDemoModeToggle(val) {
 .demo-mode-label {
   font-size: 0.85rem;
   color: var(--text-secondary);
+}
+
+.demo-unavailable {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.setting-group-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.unavailable-tag {
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 3px;
+  padding: 1px 5px;
+  white-space: nowrap;
 }
 
 .theme-switch {
