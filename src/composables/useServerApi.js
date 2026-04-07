@@ -1,4 +1,5 @@
 import { computed } from 'vue'
+import { DEMO_MODE } from '../sim/index.js'
 
 /**
  * Composable for sending commands to the FastAPI server.
@@ -6,6 +7,7 @@ import { computed } from 'vue'
  */
 export function useServerApi(serverIp) {
   const baseUrl = computed(() => {
+    if (DEMO_MODE) return 'http://demo'  // non-null so guard checks pass; mockFetch ignores host
     const ip = serverIp.value
     if (!ip) return null
     const host = ip === 'localhost' ? '127.0.0.1' : ip

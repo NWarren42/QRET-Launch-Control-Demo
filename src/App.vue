@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, onUnmounted, provide, ref, shallowRef, watch } from "vue";
 import { invoke } from "@tauri-apps/api/core";
+import { DEMO_MODE } from "./sim/index.js";
 import { useServerApi } from "./composables/useServerApi.js";
 import { useLogStream } from "./composables/useLogStream.js";
 import "primeicons/primeicons.css";
@@ -362,10 +363,12 @@ async function startTest() {
   try {
     await sendCommand('STOP', []);
     await sendCommand('STREAM', ['100']);
-    await invoke('start_recording', {
-      mode:     pidConfig.value,
-      datetime: formatDatetime(),
-    });
+    if (!DEMO_MODE) {
+      await invoke('start_recording', {
+        mode:     pidConfig.value,
+        datetime: formatDatetime(),
+      });
+    }
     testActive.value    = true;
     testStartTime.value = Date.now();
   } catch (err) {
@@ -379,7 +382,7 @@ async function stopTest() {
   testStartTime.value = null;
   try {
     await sendCommand('STOP', []);
-    await invoke('stop_recording');
+    if (!DEMO_MODE) await invoke('stop_recording');
   } catch (err) {
     console.error('[App] stopTest failed:', err);
   }
@@ -492,6 +495,10 @@ function get_ip(new_ip) {
 const settingsOpen = ref(false);
 
 onMounted(() => {
+  if (DEMO_MODE) {
+    server_ip.value = 'demo';
+    return;
+  }
   invoke("fetch_server_ip")
     .then((ip) => { if (ip) server_ip.value = ip; })
     .catch(() => {});

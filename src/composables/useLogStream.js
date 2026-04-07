@@ -1,4 +1,5 @@
 import { ref, watch, onUnmounted } from 'vue'
+import { DEMO_MODE } from '../sim/index.js'
 
 const MAX_LINES    = 1000   // debug log buffer
 const SNAP_INTERVAL = 100  // ms — how often sensorData ref is updated (10 Hz)
@@ -110,7 +111,7 @@ export function useLogStream(serverIp, { onBatch, onLog } = {}) {
 
   function connect(ip) {
     disconnect()
-    if (!ip) return
+    if (!ip && !DEMO_MODE) return
 
     const host = ip === 'localhost' ? '127.0.0.1' : ip
     wsStatus.value = 'connecting'
