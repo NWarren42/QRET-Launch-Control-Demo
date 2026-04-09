@@ -12,11 +12,31 @@
 
 export const DEMO_MODE = localStorage.getItem('qret-demo-mode') !== 'false'
 
-import { SIM_CONFIG, SENSORS } from './config.js'
+import { SIM_CONFIG, SENSORS, CONTROL_KEYS } from './config.js'
 import * as physics from './physics.js'
 import * as stateMachine from './stateMachine.js'
 import * as plumbing from './plumbing.js'
 import { formatSensorLine, makeWsMsg } from './wireFormat.js'
+
+// ── Single source of truth for control definitions ────────────────────────────
+// All other sim files derive their control-related state from this object.
+// Plumbing defaults, the config API response, and status snapshots all read
+// from here — nothing is duplicated elsewhere.
+
+export const CONTROLS = {
+  'AV-RUN':      { type: 'valve', defaultState: 'CLOSED' },
+  'AV-VENT':     { type: 'valve', defaultState: 'OPEN'   },
+  'AV-N2O-FILL': { type: 'valve', defaultState: 'CLOSED' },
+  'AV-N2-FILL':  { type: 'valve', defaultState: 'CLOSED' },
+  'AV-DUMP':     { type: 'valve', defaultState: 'OPEN'   },
+  'AV-PURGE':    { type: 'valve', defaultState: 'OPEN'   },
+  'IGN-PRIME':   { type: 'relay', defaultState: 'OPEN'   },
+  'IGN-FIRE':    { type: 'relay', defaultState: 'OPEN'   },
+}
+
+// Initialise plumbing defaults from CONTROLS so there is no separate hardcoded
+// state in plumbing.js.
+plumbing.initFromConfig(CONTROLS)
 
 // ── Save originals before any patching ───────────────────────────────────────
 const _origFetch     = window.fetch.bind(window)
@@ -42,16 +62,7 @@ function buildConfigResponse() {
       [SIM_CONFIG.deviceName]: {
         deviceName: SIM_CONFIG.deviceName,
         deviceType: 'Hot Fire',
-        controls: {
-          'AV-RUN':      { type: 'valve', defaultState: 'CLOSED' },
-          'AV-VENT':     { type: 'valve', defaultState: 'CLOSED' },
-          'AV-N2O-FILL': { type: 'valve', defaultState: 'CLOSED' },
-          'AV-N2-FILL':  { type: 'valve', defaultState: 'CLOSED' },
-          'AV-DUMP':     { type: 'valve', defaultState: 'CLOSED' },
-          'AV-PURGE':    { type: 'valve', defaultState: 'CLOSED' },
-          'IGN-PRIME':   { type: 'relay', defaultState: 'OPEN' },
-          'IGN-FIRE':    { type: 'relay', defaultState: 'OPEN' },
-        },
+        controls: CONTROLS,
         sensorInfo: {
           pressureTransducers: {
             'PT-N2-SUPPLY': null,
@@ -68,6 +79,9 @@ function buildConfigResponse() {
             'LC-FILL': null,
             'LC-THRUST': null,
           },
+          ignition: {
+            'Resistance': null,
+          },
         },
       },
     },
@@ -76,14 +90,8 @@ function buildConfigResponse() {
 
 // ── Valve status snapshot (for /status endpoint) ──────────────────────────────
 
-const _CONTROL_KEYS = {
-  AVRUN: 'AV-RUN', AVVENT: 'AV-VENT', AVN2OFILL: 'AV-N2O-FILL',
-  AVN2FILL: 'AV-N2-FILL', AVDUMP: 'AV-DUMP', AVPURGE: 'AV-PURGE',
-  IGNPRIME: 'IGN-PRIME', IGNFIRE: 'IGN-FIRE',
-}
-
 function emitValveStatusSnapshot() {
-  for (const [key, svgName] of Object.entries(_CONTROL_KEYS)) {
+  for (const [key, svgName] of Object.entries(CONTROL_KEYS)) {
     const open = plumbing.isOpen(key)
     const msg  = `${SIM_CONFIG.deviceName} STATUS ${svgName} ${open ? 'OPEN' : 'CLOSED'}`
     _sim.activeWs?._deliver('log', msg)
@@ -99,8 +107,7 @@ async function handleCommand(body) {
   }
   if (command === 'CONTROL') {
     const [controlKey, stateStr] = args
-    const readings = physics.getReadings()
-    const result = stateMachine.processCommand(controlKey, stateStr, readings.LCFill)
+    const result = stateMachine.processCommand(controlKey, stateStr)
     if (!result.ok) {
       return { status: 'error', message: result.message }
     }

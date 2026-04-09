@@ -1,9 +1,16 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, inject, onMounted, onUnmounted } from 'vue'
 import { SIM_CONFIG } from '../sim/config.js'
 import { getReadings } from '../sim/physics.js'
 import { getState, STATE } from '../sim/stateMachine.js'
 import { resetSimulator } from '../sim/index.js'
+
+const resetChecklist = inject('resetChecklist', () => {})
+
+function handleReset() {
+  resetSimulator()
+  resetChecklist()
+}
 
 // ── Live state polling (10 Hz) ───────────────────────────────────────────────
 
@@ -47,6 +54,7 @@ const SENSOR_LABELS = {
   TCCombustionChamber:  { label: 'TC Chamber',        unit: '°C'  },
   LCFill:               { label: 'LC Fill Mass',      unit: 'kg'  },
   LCThrust:             { label: 'LC Thrust',         unit: 'N'   },
+  Resistance:           { label: 'IGN Resistance',    unit: 'Ω'   },
 }
 
 function fmt(v) {
@@ -137,7 +145,7 @@ const CONFIG_SECTIONS = [
         {{ liveState }}
       </span>
       <div class="sim-controls">
-        <button class="sim-btn sim-btn--reset" @click="resetSimulator">Reset Sim</button>
+        <button class="sim-btn sim-btn--reset" @click="handleReset">Reset Sim</button>
       </div>
     </div>
 

@@ -9,9 +9,9 @@ export const SIM_CONFIG = {
 
   // ── Plumbing — valve flow coefficients ──────────────────────────────────────
   // mdot = Cv * sqrt(dP_psi) kg/s — tune these to control fill/vent speed
-  fill_Cv:  0.03,  // AV-N2O-FILL — fills ~12 kg in ~15–20 s
-  run_Cv:   0.05,  // AV-RUN (firing oxidizer flow)
-  vent_Cv:  0.01,  // AV-VENT — vents full tank in ~40–60 s
+  fill_Cv:  0.03,   // AV-N2O-FILL — fills ~12 kg in ~15–20 s
+  run_Cv:   0.05,   // AV-RUN (firing oxidizer flow)
+  vent_Cv:  0.003,  // AV-VENT — slow enough that fill equilibrium mass exceeds fill_target
 
   // ── Initial conditions ───────────────────────────────────────────────────────
   n2o_supply_pressure_psi: 850,  // upstream supply, treated as fixed reservoir
@@ -68,6 +68,7 @@ export const SENSORS = {
   TCCombustionChamber:   { svgId: 'TC-COMBUSTION-CHAMBER' },
   LCFill:                { svgId: 'LC-FILL' },
   LCThrust:              { svgId: 'LC-THRUST' },
+  Resistance:            { svgId: null },
 }
 
 // ── Control keys (alphanumeric uppercase — format sent in POST /v1/command) ──

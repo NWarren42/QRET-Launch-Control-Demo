@@ -14,6 +14,8 @@ const setKasaState    = inject('setKasaState',    () => {})
 const valveStates     = inject('valveStates',     ref({}))
 const auxiliaryStates = inject('auxiliaryStates', ref({}))
 const valveStatusByControl = inject('valveStatusByControl', ref({}))
+// null = no restriction (non-demo); computed Set = checklist-gated (demo)
+const allowedControlKeys = inject('allowedControlKeys', null)
 const { sendCommand, fetchStatus } = useServerApi(serverIp)
 
 // ── SVG URL mapping (the only static config needed) ─────────────────────────
@@ -122,12 +124,25 @@ const enabledControls = computed(() => {
 
 // A valve is enabled if any server control key starts with its normalised form.
 // (handles numbered variants: AVPurge1 / AVPurge2 both match AV-PURGE)
+// In demo mode, also checks the checklist's allowed set.
 function isValveEnabled(drawioId) {
   const norm = normalizeId(drawioId)
+  let serverEnabled = false
   for (const key of enabledControls.value) {
-    if (key.startsWith(norm)) return true
+    if (key.startsWith(norm)) { serverEnabled = true; break }
   }
-  return false
+  if (!serverEnabled) return false
+  if (allowedControlKeys !== null) {
+    return allowedControlKeys.value.has(toControlKey(drawioId))
+  }
+  return true
+}
+
+function isAuxEnabled(key) {
+  if (allowedControlKeys !== null) {
+    return allowedControlKeys.value.has(toControlKey(key))
+  }
+  return true
 }
 
 function getValveDefaultState(drawioId) {
@@ -280,6 +295,7 @@ watch(pidConfig, () => {
 })
 
 async function onAuxToggle(key, newState) {
+  if (!isAuxEnabled(key)) return
   auxiliaryStates.value[key] = newState  // optimistic update
   try {
     // Relay semantics: true = CLOSED (energised) → send 'CLOSE'
@@ -336,6 +352,7 @@ async function onValveToggle(id, newState) {
             </span>
             <ToggleSwitch
               :modelValue="auxiliaryStates[ctrl.key]"
+              :disabled="!isAuxEnabled(ctrl.key)"
               @update:modelValue="onAuxToggle(ctrl.key, $event)"
               class="aux-toggle"
             />

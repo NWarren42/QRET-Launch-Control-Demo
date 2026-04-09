@@ -8,16 +8,31 @@
 import { SIM_CONFIG } from './config.js'
 
 // ── Valve state ───────────────────────────────────────────────────────────────
+// Valves: true = OPEN, false = CLOSED.
+// Relays: true = energised (CLOSED circuit), false = de-energised (OPEN circuit).
+// Defaults are derived at startup from the control config in index.js via
+// initFromConfig() — no state is hardcoded here.
 
-const _valves = {
-  AVRUN:     false,
-  AVVENT:    false,
-  AVN2OFILL: false,
-  AVN2FILL:  false,
-  AVDUMP:    false,
-  AVPURGE:   false,
-  IGNPRIME:  false,
-  IGNFIRE:   false,
+const _defaults = {}
+const _valves   = {}
+
+/**
+ * Initialise valve state from the server control config.
+ * Called once by index.js after it defines the CONTROLS object.
+ *
+ * @param {Record<string, { type: 'valve'|'relay', defaultState: string }>} controls
+ *   SVG-ID-keyed control definitions, e.g. { 'AV-RUN': { type: 'valve', defaultState: 'CLOSED' } }
+ */
+export function initFromConfig(controls) {
+  for (const [svgId, ctrl] of Object.entries(controls)) {
+    const key = svgId.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
+    // Relay: CLOSED = energised = true; Valve: OPEN = true
+    const defaultOpen = ctrl.type === 'relay'
+      ? (ctrl.defaultState ?? '').toUpperCase() === 'CLOSED'
+      : (ctrl.defaultState ?? '').toUpperCase() === 'OPEN'
+    _defaults[key] = defaultOpen
+    _valves[key]   = defaultOpen
+  }
 }
 
 export function isOpen(key) {
@@ -33,7 +48,7 @@ export function getValveStates() {
 }
 
 export function resetValves() {
-  for (const k of Object.keys(_valves)) _valves[k] = false
+  Object.assign(_valves, _defaults)
 }
 
 // ── Flow model ────────────────────────────────────────────────────────────────

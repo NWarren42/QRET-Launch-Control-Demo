@@ -60,7 +60,7 @@ function transitionTo(next) {
  * @param {number} currentFillMass   current LC-FILL reading (for ign_prime interlock)
  * @returns {{ ok: boolean, message: string }}
  */
-export function processCommand(controlKey, stateStr, currentFillMass = 0) {
+export function processCommand(controlKey, stateStr) {
   const key = String(controlKey).toUpperCase().replace(/[^A-Z0-9]/g, '')
   const str = String(stateStr).toUpperCase()
 
@@ -85,7 +85,7 @@ export function processCommand(controlKey, stateStr, currentFillMass = 0) {
       _emitValveStatus(key, valveOpen)
       return { ok: true, message: `${key} ${valveOpen ? 'OPEN' : 'CLOSED'}` }
     case 'IGNPRIME':
-      return _cmdIgnPrime(relayActive, currentFillMass)
+      return _cmdIgnPrime(relayActive)
     case 'IGNFIRE':
       return _cmdIgnFire(relayActive)
     default:
@@ -126,13 +126,10 @@ function _cmdRun(active) {
   return { ok: true, message: `AVRUN ${active ? 'OPEN' : 'CLOSED'}` }
 }
 
-function _cmdIgnPrime(active, fillMass) {
+function _cmdIgnPrime(active) {
   if (active) {
     if (_state !== STATE.ARMED_SAFE_RAIL) {
       return { ok: false, message: `Interlock: IGN-PRIME requires ARMED_SAFE_RAIL (current: ${_state})` }
-    }
-    if (fillMass < SIM_CONFIG.fill_target_mass_kg) {
-      return { ok: false, message: `Interlock: IGN-PRIME requires fill target (${fillMass.toFixed(2)} kg < ${SIM_CONFIG.fill_target_mass_kg} kg)` }
     }
     setValve('IGNPRIME', true)
     _emitValveStatus('IGNPRIME', true)
@@ -156,9 +153,7 @@ function _cmdIgnFire(active) {
       return { ok: false, message: `Interlock: IGN-FIRE requires IGNITOR_ARMED (current: ${_state})` }
     }
     setValve('IGNFIRE', true)
-    setValve('AVRUN', true)
     _emitValveStatus('IGNFIRE', true)
-    _emitValveStatus('AVRUN', true)
     transitionTo(STATE.FIRING)
     return { ok: true, message: 'IGN-FIRE — FIRING' }
   } else {

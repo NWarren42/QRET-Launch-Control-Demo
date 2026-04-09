@@ -11,6 +11,7 @@ import DebugPanel from "../windows/debug_panel.vue";
 import FlightPanel from "../windows/flight_panel.vue";
 import DeviceSummaryPanel from "../windows/device_summary.vue";
 import SimPanel from "../windows/sim_panel.vue";
+import ChecklistPanel from "./ChecklistPanel.vue";
 import { DEMO_MODE } from "../sim/index.js";
 
 const emit = defineEmits(["navigate", "open-settings", "resize"]);
@@ -149,9 +150,12 @@ function formatElapsed(ms) {
         <Button v-if="DEMO_MODE" @click="emit('navigate', SimPanel)" label="Simulation" />
       </div>
 
+      <ChecklistPanel v-if="DEMO_MODE" />
+
       <div id="nav-lower">
         <ServerBar :server-ip="serverIp" />
         <button
+          v-if="!DEMO_MODE"
           class="test-btn"
           :class="testActive ? 'test-btn--active' : 'test-btn--idle'"
           @click="testActive ? stopTest() : startTest()"

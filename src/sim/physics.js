@@ -134,12 +134,18 @@ function tick() {
 
   // FIRING
   if (state === STATE.FIRING) {
-    if (_s.t_burn_start === null) _s.t_burn_start = Date.now()
-    const dt_burn = (Date.now() - _s.t_burn_start) / 1000
+    const runOpen = isOpen('AVRUN')
 
-    _s.lc_thrust_N    = thrustAt(dt_burn)
-    _s.pt_chamber_psi = chamberPsiAt(dt_burn)
-    _s.tc_chamber_C   = tcChamberAt(dt_burn)
+    // Burn clock only starts (and counts) while AV-RUN is open
+    if (runOpen) {
+      if (_s.t_burn_start === null) _s.t_burn_start = Date.now()
+    }
+    const dt_burn = (_s.t_burn_start !== null) ? (Date.now() - _s.t_burn_start) / 1000 : 0
+
+    // Thrust only flows when AV-RUN is open
+    _s.lc_thrust_N    = runOpen ? thrustAt(dt_burn) : 0
+    _s.pt_chamber_psi = runOpen ? chamberPsiAt(dt_burn) : 0
+    _s.tc_chamber_C   = runOpen ? tcChamberAt(dt_burn) : _s.tc_chamber_C
 
     // Oxidizer consumption — derived from thrust / specific impulse approximation
     const Isp_approx = SIM_CONFIG.total_impulse_Ns / (SIM_CONFIG.fill_target_mass_kg * 9.81)
@@ -149,7 +155,7 @@ function tick() {
     // Run tank pressure drops as oxidizer is consumed
     _s.run_tank_pressure_psi = n2oTankPressure(_s.run_tank_mass_kg, _s.run_tank_temp_C)
 
-    if (dt_burn >= SIM_CONFIG.burn_duration_s) {
+    if (runOpen && dt_burn >= SIM_CONFIG.burn_duration_s) {
       onBurnComplete()
       _s.t_burn_start = null
     }
@@ -203,6 +209,7 @@ export function getReadings() {
     TCCombustionChamber:  noisy(_s.tc_chamber_C),
     LCFill:               noisy(_s.run_tank_mass_kg),
     LCThrust:             noisy(_s.lc_thrust_N),
+    Resistance:           isOpen('IGNPRIME') ? noisy(0) : noisy(SIM_CONFIG.ignitor_resistance_ohm),
   }
 }
 

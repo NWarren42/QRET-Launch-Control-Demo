@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { DEMO_MODE } from "./sim/index.js";
 import { useServerApi } from "./composables/useServerApi.js";
 import { useLogStream } from "./composables/useLogStream.js";
+import { useChecklist } from "./composables/useChecklist.js";
 import "primeicons/primeicons.css";
 
 import NavBar from "./components/nav_bar.vue";
@@ -395,10 +396,21 @@ async function stopTest() {
 provide('startTest', startTest);
 provide('stopTest',  stopTest);
 
-provide('logLines',   logLines);
-provide('wsStatus',   wsStatus);
-provide('clearLogs',  clearLogs);
-provide('sensorData', sensorData);
+provide('logLines',      logLines);
+provide('wsStatus',      wsStatus);
+provide('clearLogs',     clearLogs);
+provide('sensorData',    sensorData);
+provide('clearSensorData', clearSensorData);
+
+// ── Checklist (demo mode only) ───────────────────────────────────────────────
+
+const { stepIndex: checklistStepIndex, allowedControlKeys, executeStep: checklistExecuteStep } =
+  useChecklist(startTest, stopTest, clearSensorData)
+
+provide('checklistStepIndex',   checklistStepIndex)
+provide('checklistExecuteStep', checklistExecuteStep)
+provide('allowedControlKeys',   DEMO_MODE ? allowedControlKeys : null)
+provide('resetChecklist', () => { checklistStepIndex.value = 0 })
 
 // ── Config fetch on connect ──────────────────────────────────────────────────
 
