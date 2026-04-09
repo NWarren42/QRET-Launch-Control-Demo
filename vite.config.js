@@ -6,6 +6,10 @@ const host = process.env.TAURI_DEV_HOST;
 // https://vitejs.dev/config/
 export default defineConfig(async () => ({
   plugins: [vue()],
+  base: './', // Set relative paths for assets. Important for web hosting and Tauri production builds.
+  define: {
+    'import.meta.env.VITE_DEMO_MODE': JSON.stringify('true'), // Change this to false if you want to run hardware with this build.
+  },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

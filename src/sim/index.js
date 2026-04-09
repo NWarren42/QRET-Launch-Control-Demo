@@ -1,7 +1,7 @@
 /**
  * Demo mode entry point.
  *
- * DEMO_MODE is persisted in localStorage ('qret-demo-mode').
+ * DEMO_MODE is determined by the VITE_DEMO_MODE environment variable.
  * Default is true (demo on). The settings modal exposes a toggle that
  * saves the preference and reloads the page.
  *
@@ -10,7 +10,7 @@
  * any other code changes.
  */
 
-export const DEMO_MODE = localStorage.getItem('qret-demo-mode') !== 'false'
+export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true'
 
 import { SIM_CONFIG, SENSORS, CONTROL_KEYS } from './config.js'
 import * as physics from './physics.js'
